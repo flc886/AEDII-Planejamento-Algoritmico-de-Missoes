@@ -4,6 +4,7 @@ from aquisicao.carregador import Carregador
 from aquisicao.armazenamento import Armazenamento
 from aquisicao.mapeador import Mapeador
 from estruturas.HashTable import TabelaHash
+from estruturas.B_Tree import ArvoreB
 from servicos.consultas import Consultas
 from guloso.planejamento_guloso import montar_destinos, planejar_missao
 
@@ -28,7 +29,6 @@ def carregar_corpos():
 
 def ler_texto(prompt):
     return input(prompt).strip()
-
 
 def ler_numero(prompt, padrao=None):
     # aceita virgula decimal; Enter usa o valor padrao (se houver)
