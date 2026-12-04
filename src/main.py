@@ -28,25 +28,21 @@ DESTINO_PADRAO = "titan"
 
 
 class Sistema:
-    # Agrupa tudo o que as opcoes do menu usam, montado uma unica vez no inicio:
-    # os dados, as tres estruturas de dados, as consultas e a rede (grafo).
+    # Tudo que o menu usa, montado uma vez so
     def __init__(self, corpos):
         self.corpos = corpos
 
-        # Estruturas de dados (todas guardam o mesmo objeto CorpoCeleste)
         self.tabela = TabelaHash()                  # id -> corpo
         self.trie = Trie()                          # nome -> corpo
         self.arvore = ArvoreB(ORDEM_ARVORE_B)       # (gravidade, id) -> corpo
         Consultas.indexar(corpos, self.tabela, self.trie, self.arvore)
         self.consultas = Consultas(self.tabela, self.trie, self.arvore)
 
-        # Guloso da Parte 1 (usa a Hash para achar o planeta-mae das luas)
+        # Guloso (Parte 1) e PD
         self.destinos = montar_destinos(corpos, self.tabela.buscar)
-        # Opcoes da PD agrupadas por sistema planetario (secao 4)
         self.grupos = montar_grupos(corpos, self.tabela.buscar)
 
-        # Rede de exploracao (topico 5): uma unica representacao, montada a
-        # partir da Tabela Hash e usada por todas as opcoes de grafos.
+        # Rede usada por todas as opcoes de grafos
         self.rede = montar_rede_exploracao(self.tabela.buscar)
 
 
@@ -111,14 +107,12 @@ def mostrar_lista(corpos, detalhe=None):
 
 
 def mostrar_vertices(rede):
-    # Lista os pontos da rede (id e nome) para o usuario escolher origem/destino.
     pontos = [f"{v} ({rede.rotulo(v)})" for v in rede.lista_vertices()]
     print("Pontos da rede: " + ", ".join(pontos))
 
 
 def ler_vertice(rede, prompt, padrao):
-    # Aceita o id ("titan") ou o nome em portugues ("Titã"), sem diferenciar
-    # maiusculas/minusculas. Enter usa o padrao. Repete ate receber um ponto valido.
+    # aceita o id ("titan") ou o nome ("Titã"); Enter usa o padrao
     while True:
         texto = ler_texto(f"{prompt} [Enter = {padrao}]: ").lower() or padrao
         if rede.existe_vertice(texto):
@@ -163,7 +157,7 @@ def opcao_filtrar_tipo(sis):
 # Opção 4 - Arvore B (intervalo aberto em cima)
 def opcao_filtrar_gravidade(sis):
     minima = ler_numero("Gravidade mínima em m/s² (ex.: 5): ")
-    # A Arvore B devolve em ordem crescente; invertemos para mostrar os maiores primeiro
+    # maiores primeiro
     resultado = sis.consultas.filtrar_por_gravidade(minima)
     resultado.reverse()
     mostrar_lista(resultado, gravidade)
@@ -238,7 +232,7 @@ def opcao_rota(sis):
 def opcao_atividades(sis):
     mostrar_vertices(sis.rede)
     destino = ler_vertice(sis.rede, "Destino da missão", DESTINO_PADRAO)
-    # A duracao do cruzeiro vem da rota de menor custo partindo da Terra (5.1)
+    # duracao da viagem vem da rota do 5.1
     rota = menor_caminho(sis.rede, ORIGEM_PADRAO, destino) if destino != ORIGEM_PADRAO else None
     dias = dias_de_viagem(rota) if rota and rota.encontrado else 1
     nome = sis.rede.rotulo(destino)
@@ -311,9 +305,7 @@ def opcao_a_estrela(sis):
           f"para o mesmo custo ({dijk.custo:.2f}).")
 
 
-# Tabela do menu: (tecla, descricao, funcao). Para incluir uma funcionalidade
-# nova (ex.: mochila por programacao dinamica ou A*), basta criar a funcao
-# opcao_xxx(sis) e acrescentar uma linha aqui; o menu e o laco se ajustam sozinhos.
+# (tecla, descricao, funcao)
 OPCOES = [
     ("1",  "Consultar corpo por id (Tabela Hash)", opcao_consultar),
     ("2",  "Pesquisar por trecho do nome", opcao_pesquisar_nome),
@@ -389,7 +381,7 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print("\nOperação cancelada.")
         except (KeyError, ValueError) as erro:
-            # Entradas que os algoritmos rejeitam (ponto inexistente, origem = destino...)
+            # entradas que os algoritmos rejeitam
             print(f"Não foi possível concluir a operação: {erro}")
 
 

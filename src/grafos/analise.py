@@ -1,64 +1,26 @@
 from collections import deque
 
-# =============================================================================
-# 5.5 Analise das relacoes (estrutura da rede)
-# -----------------------------------------------------------------------------
-# Conjunto de analises feitas com BUSCAS em grafos (BFS e DFS, slides "Grafos"
-# e "Deteccao de Ciclos e Ordem Topologica"):
-#
-#   1. GRAUS: quantas conexoes cada elemento tem. Vertices de grau alto sao
-#      os "hubs" da rede (ex.: Jupiter, ligado a varias luas e planetas). Uma
-#      falha em um hub afeta muitas rotas.
-#
-#   2. CONECTIVIDADE (BFS): um grafo e CONEXO se existe caminho entre
-#      qualquer par de vertices. Cada BFS a partir de um vertice ainda nao
-#      visitado descobre um COMPONENTE CONEXO inteiro. Se a rede tiver mais de
-#      um componente, existem destinos inalcancaveis a partir da Terra.
-#
-#   3. CICLOS (DFS):
-#      - Nao direcionado: DFS com verificacao de pais. Se a busca encontra um
-#        vizinho ja visitado que NAO e o pai do vertice atual, ha um ciclo.
-#        Na rede de rotas, um ciclo significa ROTA ALTERNATIVA (redundancia).
-#      - Direcionado: DFS com a regra das 3 cores:
-#            BRANCO = nao visitado
-#            CINZA  = visitado, ainda na pilha de recursao
-#            PRETO  = finalizado
-#        Encontrar um vizinho CINZA significa voltar para um vertice do caminho
-#        atual: ha um ciclo. Em dependencias de atividades (5.2) um ciclo e
-#        um bloqueio (nenhuma atividade do ciclo consegue comecar).
-#
-#   4. VERTICES CRITICOS (pontos de falha unica): vertices cuja remocao
-#      desconecta a rede. Testamos removendo um vertice por vez e contando os
-#      componentes com BFS: O(V * (V + E)), aceitavel para a rede da missao
-#      (algumas dezenas de vertices).
-#
-#   5. ARVORE: um grafo nao direcionado e uma arvore se e conexo e sem ciclos
-#      (equivalente: conexo e com V - 1 arestas). Serve para conferir que a
-#      infraestrutura do 5.3 (Kruskal) e de fato uma arvore geradora.
-#
-# BFS e DFS visitam cada vertice e cada aresta uma vez: O(V + E).
-# =============================================================================
+# 5.5 Analise das relacoes: graus/hubs, componentes conexos (BFS), ciclos
+# (DFS; 3 cores no direcionado), pontos de falha unica e teste de arvore.
+# BFS e DFS sao O(V + E); os pontos criticos sao O(V * (V + E)), tranquilo
+# para a rede da missao que tem poucas dezenas de vertices.
 
 BRANCO, CINZA, PRETO = 0, 1, 2
 
 
-# =============================================================================
-# Graus
-# =============================================================================
+# ---------- Graus ----------
 
 def graus(grafo):
-    # {vertice: grau}. Em grafo direcionado e o grau de SAIDA. O(V).
     return {v: grafo.grau(v) for v in grafo.lista_vertices()}
 
 
 def hubs(grafo, quantidade=5):
-    # Vertices com mais conexoes (ordenados por grau, depois por nome).
     g = graus(grafo)
     return sorted(g.items(), key=lambda par: (-par[1], grafo.rotulo(par[0])))[:quantidade]
 
 
 def densidade(grafo):
-    # Fracao das arestas possiveis que existem. Nao direcionado: E / (V(V-1)/2).
+    # arestas existentes / arestas possiveis
     v, e = grafo.qtd_vertices(), grafo.qtd_arestas()
     if v < 2:
         return 0.0
@@ -66,19 +28,15 @@ def densidade(grafo):
     return e / maximo
 
 
-# =============================================================================
-# Conectividade (BFS)
-# =============================================================================
+# ---------- Conectividade (BFS) ----------
 
 def bfs(grafo, origem, ignorar=None):
-    # Busca em largura a partir de "origem". Devolve {vertice: saltos}, ou seja,
-    # quantas arestas separam cada vertice alcancado da origem.
-    # "ignorar" e um vertice tratado como removido (usado nos vertices criticos).
-    # Em grafo direcionado segue apenas o sentido das arestas.
+    # Retorna {vertice: saltos ate a origem}.
+    # "ignorar" faz de conta que o vertice foi removido (vertices criticos).
     nivel = {origem: 0}
     fila = deque([origem])
     while fila:
-        u = fila.popleft()                  # FIFO: explora nivel por nivel
+        u = fila.popleft()
         for v, _ in grafo.vizinhos(u):
             if v != ignorar and v not in nivel:
                 nivel[v] = nivel[u] + 1
@@ -87,8 +45,7 @@ def bfs(grafo, origem, ignorar=None):
 
 
 def componentes_conexos(grafo, ignorar=None):
-    # Lista de componentes (cada um e uma lista de vertices). Para grafos
-    # nao direcionados. Cada BFS descobre um componente inteiro: O(V + E).
+    # cada BFS acha um componente inteiro
     visitados = set()
     componentes = []
     for v in grafo.lista_vertices():
@@ -105,15 +62,13 @@ def eh_conexo(grafo):
 
 
 def vertices_criticos(grafo):
-    # Pontos de falha unica: vertices cuja remocao aumenta o numero de
-    # componentes. Para cada um, informa quantos vertices ficariam isolados
-    # da parte principal da rede.
+    # Vertices que, removidos, aumentam o numero de componentes.
+    # Retorna (vertice, quantos ficariam isolados).
     base = len(componentes_conexos(grafo))
     criticos = []
     for v in grafo.lista_vertices():
         comps = componentes_conexos(grafo, ignorar=v)
         if len(comps) > base:
-            # vertices fora do maior componente = os que perdem o acesso
             maior = max(len(c) for c in comps)
             isolados = sum(len(c) for c in comps) - maior
             criticos.append((v, isolados))
@@ -121,25 +76,20 @@ def vertices_criticos(grafo):
     return criticos
 
 
-# =============================================================================
-# Ciclos (DFS)
-# =============================================================================
+# ---------- Ciclos (DFS) ----------
 
 def _ciclo_direcionado(pai, inicio, fim):
-    # A aresta fim -> inicio fecha o ciclo; o resto do ciclo e o caminho da
-    # DFS de "inicio" ate "fim", reconstruido seguindo os pais de tras pra frente.
+    # a aresta fim -> inicio fecha o ciclo; o resto vem dos pais da DFS
     ciclo = [fim]
     while ciclo[-1] != inicio:
         ciclo.append(pai[ciclo[-1]])
-    ciclo.reverse()             # inicio ... fim
-    ciclo.append(inicio)        # fim -> inicio fecha o ciclo
+    ciclo.reverse()
+    ciclo.append(inicio)
     return ciclo
 
 
 def detectar_ciclo_nao_direcionado(grafo):
-    # DFS com verificacao de pais (versao iterativa, com pilha explicita, para
-    # nao depender do limite de recursao do Python). Devolve a lista de
-    # vertices de um ciclo [v1, v2, ..., v1] ou None se o grafo e aciclico.
+    # DFS iterativa verificando o pai. Retorna [v1, ..., v1] ou None.
     pai = {}
     for raiz in grafo.lista_vertices():
         if raiz in pai:
@@ -150,18 +100,16 @@ def detectar_ciclo_nao_direcionado(grafo):
             u = pilha.pop()
             for v, _ in grafo.vizinhos(u):
                 if v not in pai:
-                    pai[v] = u              # primeira visita: u e o pai de v
+                    pai[v] = u
                     pilha.append(v)
                 elif v != pai[u] and pai.get(v) != u:
-                    # v ja visitado e nao e o pai de u (nem filho direto de
-                    # u ainda na pilha): achamos um ciclo.
+                    # ja visitado e nao e pai nem filho direto: ciclo
                     return _ciclo_por_ancestral(pai, u, v)
     return None
 
 
 def _ciclo_por_ancestral(pai, u, v):
-    # Ciclo formado pela aresta (u, v) + caminhos de u e v ate o ancestral
-    # comum na arvore da DFS.
+    # aresta (u, v) + caminhos de u e v ate o ancestral comum
     ancestrais_u = []
     x = u
     while x is not None:
@@ -173,32 +121,30 @@ def _ciclo_por_ancestral(pai, u, v):
         caminho_v.append(x)
         x = pai[x]
     comum = x
-    ciclo = ancestrais_u[:ancestrais_u.index(comum) + 1]     # u ... comum
-    ciclo.reverse()                                            # comum ... u
-    ciclo += caminho_v                                         # ... v ...
-    ciclo.append(comum)                                        # fecha o ciclo
+    ciclo = ancestrais_u[:ancestrais_u.index(comum) + 1]
+    ciclo.reverse()
+    ciclo += caminho_v
+    ciclo.append(comum)
     return ciclo
 
 
 def detectar_ciclo_direcionado(grafo):
-    # DFS com 3 cores. Devolve um ciclo [v1, ..., v1] ou None se for um DAG.
-    # Versao recursiva (igual aos slides): a pilha de recursao do Python e a
-    # "pilha" que guarda os vertices CINZA. Suficiente para as redes da missao.
+    # DFS com 3 cores (branco, cinza, preto). Retorna o ciclo ou None se for DAG.
     cor = {v: BRANCO for v in grafo.lista_vertices()}
     pai = {}
 
     def visitar(u):
-        cor[u] = CINZA                      # entrou na pilha de recursao
+        cor[u] = CINZA
         for v, _ in grafo.vizinhos(u):
             if cor[v] == CINZA:
-                # v esta no caminho atual: aresta de retorno -> ciclo
+                # vizinho cinza = aresta de retorno
                 return _ciclo_direcionado(pai, v, u)
             if cor[v] == BRANCO:
                 pai[v] = u
                 ciclo = visitar(v)
                 if ciclo:
                     return ciclo
-        cor[u] = PRETO                      # saiu da pilha: finalizado
+        cor[u] = PRETO
         return None
 
     for v in grafo.lista_vertices():
@@ -211,18 +157,15 @@ def detectar_ciclo_direcionado(grafo):
 
 
 def eh_arvore(grafo):
-    # Conexo e sem ciclos (equivale a conexo com V - 1 arestas).
+    # conexo e sem ciclos
     return (eh_conexo(grafo)
             and grafo.qtd_arestas() == grafo.qtd_vertices() - 1
             and detectar_ciclo_nao_direcionado(grafo) is None)
 
 
-# =============================================================================
-# Relatorio
-# =============================================================================
+# ---------- Relatorio ----------
 
 def analisar_rede(grafo, origem=None):
-    # Junta todas as analises em um dicionario (usado pelo relatorio e pelos testes).
     resultado = {
         "vertices": grafo.qtd_vertices(),
         "arestas": grafo.qtd_arestas(),

@@ -1,7 +1,5 @@
-# Testes do modulo de grafos (topico 5). Executar a partir de src/:
-#     python testar_grafos.py
-# Cada teste usa um grafo pequeno com resposta conhecida (exemplos classicos
-# dos slides / do livro do Cormen) e, no final, a rede real do Sistema Solar.
+# Testes do modulo de grafos (topico 5): python testar_grafos.py
+# Grafos pequenos com resposta conhecida (exemplos do Cormen) e a rede real.
 
 from grafos.grafo import Grafo
 from grafos.deslocamentos import menor_caminho, INFINITO
@@ -25,9 +23,7 @@ def ciclo_valido(grafo, ciclo):
             and all(grafo.aresta(u, v) for u, v in zip(ciclo, ciclo[1:])))
 
 
-# =============================================================================
-# 5.6 - Representacao
-# =============================================================================
+# ---------- 5.6 - Representacao ----------
 
 def testar_grafo():
     g = Grafo()
@@ -49,9 +45,7 @@ def testar_grafo():
     print("Grafo (representação comum) .......... OK")
 
 
-# =============================================================================
-# 5.1 - Dijkstra
-# =============================================================================
+# ---------- 5.1 - Dijkstra ----------
 
 def testar_dijkstra():
     # Exemplo classico (Cormen): distancias esperadas a partir de s
@@ -90,9 +84,7 @@ def testar_dijkstra():
     print("5.1 Dijkstra ........................... OK")
 
 
-# =============================================================================
-# 5.2 - Ordenacao topologica (Kahn)
-# =============================================================================
+# ---------- 5.2 - Ordenacao topologica (Kahn) ----------
 
 def ordem_respeita(grafo, ordem):
     posicao = {v: i for i, v in enumerate(ordem)}
@@ -125,9 +117,7 @@ def testar_topologica():
     print("5.2 Ordenação topológica (Kahn) ........ OK")
 
 
-# =============================================================================
-# 5.3 - Kruskal
-# =============================================================================
+# ---------- 5.3 - Kruskal ----------
 
 def testar_kruskal():
     uf = UnionFind(range(5))
@@ -152,9 +142,7 @@ def testar_kruskal():
     print("5.3 Kruskal + Union-Find ............... OK")
 
 
-# =============================================================================
-# 5.4 - Ford-Fulkerson
-# =============================================================================
+# ---------- 5.4 - Ford-Fulkerson ----------
 
 def testar_ford_fulkerson():
     # Exemplo classico (Cormen): fluxo maximo 23
@@ -187,9 +175,7 @@ def testar_ford_fulkerson():
     print("5.4 Ford-Fulkerson + corte mínimo ...... OK")
 
 
-# =============================================================================
-# 5.5 - Analise
-# =============================================================================
+# ---------- 5.5 - Analise ----------
 
 def testar_analise():
     # Caminho a - b - c: sem ciclo, b e ponto critico
@@ -220,9 +206,7 @@ def testar_analise():
     print("5.5 Análise (BFS/DFS, ciclos) .......... OK")
 
 
-# =============================================================================
-# 5.6 - Integracao com os dados reais
-# =============================================================================
+# ---------- 5.6 - Integracao com os dados reais ----------
 
 def testar_rede_real():
     tabela = TabelaHash()

@@ -1,25 +1,12 @@
 import math
 from guloso.planejamento_guloso import calcular_custo, calcular_beneficio
 
-# =============================================================================
-# Otimizacao de recursos - Programacao dinamica (mochila 0/1 por grupos)
-# -----------------------------------------------------------------------------
-# Escolher os destinos que maximizam o beneficio cientifico com dois recursos
-# limitados (combustivel e orcamento) e uma restricao de combinacao:
-# no maximo UMA sonda por sistema planetario (planeta + suas luas), para nao
-# mandar missoes redundantes ao mesmo sistema.
-#
-# Custo e beneficio de cada destino vem das mesmas funcoes do guloso (Parte 1).
-# Os custos sao arredondados PARA CIMA numa grade de PASSOS_COMB x PASSOS_ORC
-# unidades: toda solucao da PD cabe nos limites reais, e o tempo nao depende
-# do tamanho dos limites digitados.
-#
-# Recorrencia (bottom-up), processando um sistema g por vez:
-#   dp_g[c][o] = max( dp_{g-1}[c][o],                         nao manda sonda
-#                     dp_{g-1}[c - wc_k][o - wo_k] + b_k )     manda a opcao k
-# Complexidade: O(K * C * O) tempo (K = opcoes) e O(G * C * O) de memoria
-# para guardar as escolhas e reconstruir a solucao (G = sistemas).
-# =============================================================================
+# Programacao dinamica: mochila 0/1 com dois recursos (combustivel e
+# orcamento) e no maximo uma sonda por sistema planetario.
+# Custo e beneficio vem das funcoes do guloso. Os custos sao arredondados pra
+# cima numa grade de 1000 x 1000, entao a solucao sempre cabe nos limites.
+#   dp[c][o] = max(dp_ant[c][o], dp_ant[c - wc][o - wo] + b)
+# O(K * C * O) de tempo.
 
 PASSOS_COMB = 1000
 PASSOS_ORC = 1000
@@ -46,8 +33,7 @@ def montar_grupos(corpos, buscar_corpo):
 
 
 def _nao_dominadas(opcoes):
-    # Dentro de um sistema so uma opcao entra, entao uma opcao que custa mais
-    # nos dois recursos e nao rende mais nunca seria escolhida: e descartada.
+    # descarta opcoes que custam mais e rendem menos que outra do mesmo sistema
     restantes = []
     for p in sorted(opcoes, key=lambda p: (p.combustivel, p.orcamento, -p.beneficio)):
         if not any(q.orcamento <= p.orcamento and q.beneficio >= p.beneficio for q in restantes):
@@ -81,7 +67,7 @@ def mochila_pd(grupos, comb_max, orc_max):
         dp = novo
         escolhas.append(esc)
 
-    # Reconstrucao: volta pelos sistemas vendo qual opcao foi escolhida em (c, o)
+    # reconstrucao da solucao
     c, o, selecionados = C, O, []
     for opcoes, esc in zip(reversed(grupos), reversed(escolhas)):
         k = esc[c][o]
@@ -94,8 +80,7 @@ def mochila_pd(grupos, comb_max, orc_max):
 
 
 def guloso_por_sistema(grupos, comb_max, orc_max):
-    # Mesmo criterio do guloso da Parte 1 (beneficio / custo normalizado),
-    # respeitando a regra de uma sonda por sistema, para comparar com a PD.
+    # guloso da Parte 1 com a regra de uma sonda por sistema, para comparar
     opcoes = [op for ops in grupos for op in ops]
     opcoes.sort(key=lambda d: d.beneficio / (d.combustivel / comb_max + d.orcamento / orc_max),
                 reverse=True)

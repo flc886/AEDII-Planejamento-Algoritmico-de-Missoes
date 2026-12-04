@@ -1,53 +1,25 @@
 from grafos.grafo import Grafo
 
-# =============================================================================
-# 5.3 Planejamento de conexoes - Algoritmo de Kruskal (Arvore Geradora Minima)
-# -----------------------------------------------------------------------------
-# Problema: escolher um conjunto de conexoes que ligue TODAS as bases com o
-# MENOR custo total de implantacao. A resposta e uma ARVORE GERADORA MINIMA
-# (AGM / MST): uma arvore (conexa e sem ciclos) que passa por todos os V
-# vertices usando exatamente V - 1 arestas, com soma de pesos minima.
-# Ciclos sao desperdicio: se a e b ja estao ligados, uma conexao extra entre
-# eles so aumenta o custo.
+# 5.3 Planejamento de conexoes - Kruskal (arvore geradora minima).
+# Ordena as arestas e aceita cada uma se ligar dois grupos diferentes
+# (Union-Find com compressao de caminho e uniao por posto).
+# O(E log E). Se o grafo nao for conexo sai uma floresta.
 #
-# Algoritmo de Kruskal (slides "Arvores Geradoras Minimas"), estrategia gulosa:
-#   1. Ordena todas as arestas pelo peso, da mais barata para a mais cara;
-#   2. Para cada aresta (u, v), nessa ordem:
-#        - se u e v estao em grupos DIFERENTES, a aresta entra na arvore e os
-#          dois grupos sao unidos;
-#        - se ja estao no MESMO grupo, a aresta fecharia um ciclo: descartada;
-#   3. Para quando a arvore tiver V - 1 arestas.
-#
-# Para saber rapidamente se u e v estao no mesmo grupo usamos a estrutura
-# UNION-FIND (conjuntos disjuntos):
-#   - encontrar(x): devolve o "representante" (raiz) do grupo de x;
-#   - unir(x, y): junta os grupos de x e y.
-# Com as otimizacoes de COMPRESSAO DE CAMINHO e UNIAO POR POSTO (rank) cada
-# operacao custa O(alfa(V)) amortizado, onde alfa e a inversa da funcao de
-# Ackermann (na pratica, uma constante <= 4). Ver slides "Analise Amortizada".
-#
-# Exemplo:      A --1-- B           Ordem: A-B(1), B-C(2), A-C(3), C-D(4)
-#               |     / |           A-B: aceita | B-C: aceita
-#               3   2   5           A-C: A e C ja no mesmo grupo -> descarta
-#               | /     |           C-D: aceita  (B-D(5) nem e necessaria)
-#               C --4-- D           AGM = {A-B, B-C, C-D}, custo 7
-#
-# Complexidade: O(E log E) para ordenar as arestas + O(E alfa(V)) no union-find
-#               = O(E log E) = O(E log V).
-# Se o grafo nao for conexo, o resultado e uma FLORESTA geradora minima (uma
-# arvore por componente) e o relatorio avisa quais bases ficaram isoladas.
-# =============================================================================
+#               A --1-- B           A-B(1) aceita, B-C(2) aceita,
+#               |     / |           A-C(3) fecharia ciclo -> descarta,
+#               3   2   5           C-D(4) aceita. Custo 7.
+#               | /     |
+#               C --4-- D
 
 
 class UnionFind:
     def __init__(self, elementos):
-        self.pai = {x: x for x in elementos}      # cada elemento comeca sozinho
-        self.posto = {x: 0 for x in elementos}    # limite superior da altura da arvore
+        self.pai = {x: x for x in elementos}
+        self.posto = {x: 0 for x in elementos}
         self.qtdGrupos = len(self.pai)
 
     def encontrar(self, x):
-        # Sobe ate a raiz e, na volta, faz todos os nos do caminho apontarem
-        # direto para ela (compressao de caminho). Versao iterativa.
+        # compressao de caminho
         raiz = x
         while self.pai[raiz] != raiz:
             raiz = self.pai[raiz]
@@ -58,12 +30,11 @@ class UnionFind:
         return raiz
 
     def unir(self, x, y):
-        # Devolve False se ja estavam no mesmo grupo (a aresta formaria ciclo).
+        # False se ja estavam no mesmo grupo (formaria ciclo)
         rx, ry = self.encontrar(x), self.encontrar(y)
         if rx == ry:
             return False
-        # Uniao por posto: a arvore mais baixa fica embaixo da mais alta, o que
-        # mantem as arvores rasas.
+        # uniao por posto
         if self.posto[rx] < self.posto[ry]:
             rx, ry = ry, rx
         self.pai[ry] = rx
@@ -75,11 +46,11 @@ class UnionFind:
 
 class ResultadoConexoes:
     def __init__(self, arestas, custo_total, descartadas, grupos, atributo):
-        self.arestas = arestas              # conexoes escolhidas
+        self.arestas = arestas
         self.custo_total = custo_total
-        self.descartadas = descartadas      # arestas analisadas que formariam ciclo
-        self.grupos = grupos                # 1 = tudo conectado; > 1 = floresta
-        self.atributo = atributo            # atributo da aresta usado como peso
+        self.descartadas = descartadas      # formariam ciclo
+        self.grupos = grupos                # 1 = tudo conectado
+        self.atributo = atributo
 
     @property
     def conecta_tudo(self):
@@ -90,8 +61,7 @@ def kruskal(grafo, atributo="custo"):
     if grafo.direcionado:
         raise ValueError("Kruskal se aplica a grafos nao direcionados.")
 
-    # Passo 1: ordena as arestas pelo peso. O desempate pelos ids deixa o
-    # resultado deterministico quando ha pesos iguais.
+    # desempate pelos ids para o resultado nao variar
     arestas = sorted(grafo.arestas(),
                      key=lambda a: (a.peso(atributo), str(a.origem), str(a.destino)))
 
@@ -101,22 +71,20 @@ def kruskal(grafo, atributo="custo"):
     descartadas = 0
     limite = grafo.qtd_vertices() - 1
 
-    # Passo 2: tenta cada aresta, da mais barata para a mais cara
     for a in arestas:
         if len(escolhidas) == limite:
-            break                           # passo 3: arvore completa
+            break
         if uf.unir(a.origem, a.destino):
-            escolhidas.append(a)            # liga dois grupos diferentes
+            escolhidas.append(a)
             custo += a.peso(atributo)
         else:
-            descartadas += 1                # mesmo grupo: formaria ciclo
+            descartadas += 1
 
     return ResultadoConexoes(escolhidas, custo, descartadas, uf.qtdGrupos, atributo)
 
 
 def arvore_como_grafo(grafo, resultado):
-    # Monta um Grafo so com as conexoes escolhidas (mesma representacao),
-    # para ser analisado pelo 5.5 ou usado por outros algoritmos.
+    # Grafo so com as conexoes escolhidas (usado na analise 5.5)
     arvore = Grafo(direcionado=False)
     for v in grafo.lista_vertices():
         arvore.adicionar_vertice(v, **grafo.vertices[v])
