@@ -14,10 +14,14 @@ from grafos.atividades import montar_atividades_missao, ordenar_atividades, impr
 from grafos.conexoes import kruskal, imprimir_conexoes, arvore_como_grafo
 from grafos.transferencia import ford_fulkerson, imprimir_fluxo
 from grafos.analise import imprimir_analise, eh_arvore
+from grafos.integracao import heuristica_custo
+from grafos.a_estrela import a_estrela
+from otimizacao.mochila_pd import montar_grupos, mochila_pd, guloso_por_sistema, imprimir_solucao
 
 LIMITE_LISTAGEM = 30          # evita despejar centenas de linhas no terminal
 COMBUSTIVEL_PADRAO = 100      # toneladas
 ORCAMENTO_PADRAO = 5000       # US$ milhoes
+COMB_PD_PADRAO, ORC_PD_PADRAO = 30, 1000   # cenario em que a PD supera o guloso
 ORDEM_ARVORE_B = 5            # paginas com 2 a 4 chaves
 ORIGEM_PADRAO = "terre"       # base de lancamento da rede de exploracao
 DESTINO_PADRAO = "titan"
@@ -38,6 +42,8 @@ class Sistema:
 
         # Guloso da Parte 1 (usa a Hash para achar o planeta-mae das luas)
         self.destinos = montar_destinos(corpos, self.tabela.buscar)
+        # Opcoes da PD agrupadas por sistema planetario (secao 4)
+        self.grupos = montar_grupos(corpos, self.tabela.buscar)
 
         # Rede de exploracao (topico 5): uma unica representacao, montada a
         # partir da Tabela Hash e usada por todas as opcoes de grafos.
@@ -279,6 +285,32 @@ def opcao_demo_grafos(sis):
     demonstrar_modulo_grafos(sis.tabela.buscar, origem, destino)
 
 
+# Opção 18 - 4. Otimização de recursos (programação dinâmica)
+def opcao_mochila(sis):
+    combustivel = ler_numero(f"Combustível máximo em t [Enter = {COMB_PD_PADRAO}]: ", COMB_PD_PADRAO)
+    orcamento = ler_numero(f"Orçamento máximo em US$ mi [Enter = {ORC_PD_PADRAO}]: ", ORC_PD_PADRAO)
+    total, sel = mochila_pd(sis.grupos, combustivel, orcamento)
+    imprimir_solucao("Programação dinâmica (ótimo, 1 sonda por sistema)", total, sel, combustivel, orcamento)
+    g_total, g_sel = guloso_por_sistema(sis.grupos, combustivel, orcamento)
+    imprimir_solucao("Guloso com a mesma regra (comparação)", g_total, g_sel, combustivel, orcamento)
+    if total > g_total:
+        print(f"A PD ganhou {total - g_total} pontos: o guloso não volta atrás nas escolhas.")
+
+# Opção 19 - 6. Funcionalidade adicional: A* comparado com Dijkstra
+def opcao_a_estrela(sis):
+    mostrar_vertices(sis.rede)
+    origem = ler_vertice(sis.rede, "Origem", ORIGEM_PADRAO)
+    destino = ler_vertice(sis.rede, "Destino", DESTINO_PADRAO)
+    if origem == destino:
+        print("Origem e destino são o mesmo ponto: custo 0.")
+        return
+    resultado = a_estrela(sis.rede, origem, destino, lambda v: heuristica_custo(sis.rede, v, destino))
+    imprimir_percurso(sis.rede, resultado, algoritmo="A*")
+    dijk = menor_caminho(sis.rede, origem, destino)
+    print(f"A* fechou {resultado.fechados} vértices; Dijkstra fechou {dijk.fechados} "
+          f"para o mesmo custo ({dijk.custo:.2f}).")
+
+
 # Tabela do menu: (tecla, descricao, funcao). Para incluir uma funcionalidade
 # nova (ex.: mochila por programacao dinamica ou A*), basta criar a funcao
 # opcao_xxx(sis) e acrescentar uma linha aqui; o menu e o laco se ajustam sozinhos.
@@ -300,6 +332,8 @@ OPCOES = [
     ("15", "Transferência máxima de recursos (5.4)", opcao_fluxo),
     ("16", "Análise da rede (5.5)", opcao_analise),
     ("17", "Demonstração completa da rede (5.6)", opcao_demo_grafos),
+    ("18", "Otimizar missão (programação dinâmica)", opcao_mochila),
+    ("19", "Rota com A* x Dijkstra (funcionalidade adicional)", opcao_a_estrela),
 ]
 
 
