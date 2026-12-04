@@ -130,7 +130,7 @@ def menor_caminho(grafo, origem, destino, atributo="custo"):
     return ResultadoCaminho(origem, destino, dist[destino], caminho, arestas, relaxacoes, fechados)
 
 
-def imprimir_percurso(grafo, resultado, unidade="t de combustível"):
+def imprimir_percurso(grafo, resultado, unidade="t de combustível", algoritmo="Dijkstra"):
     # Apresenta o resultado no contexto da missao.
     nome_o, nome_d = grafo.rotulo(resultado.origem), grafo.rotulo(resultado.destino)
     print(f"\n--- Percurso de menor custo: {nome_o} -> {nome_d} ---")
@@ -153,4 +153,4 @@ def imprimir_percurso(grafo, resultado, unidade="t de combustível"):
     print(f"Custo total: {resultado.custo:.2f} {unidade} | "
           f"Distância: {resultado.distancia_total():,.0f} km | "
           f"Saltos: {len(resultado.arestas)}")
-    print(f"(Dijkstra fechou {resultado.fechados} vértices e fez {resultado.relaxacoes} relaxamentos)")
+    print(f"({algoritmo} fechou {resultado.fechados} vértices e fez {resultado.relaxacoes} relaxamentos)")
