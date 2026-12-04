@@ -320,10 +320,15 @@ def main():
     # 2. Estruturas de dados, consultas e rede de exploração
     sis = Sistema(corpos)
 
-    print("\n=== Métricas da Tabela Hash ===")
+    print("\n=== Metricas da Tabela Hash ===")
     sis.tabela.imprimir_metricas()
-    print(f"Trie: {sis.trie.qtdElementos} nomes | "
-          f"Árvore B: {sis.arvore.qtdElementos} corpos, altura {sis.arvore.altura()}")
+    
+    print("\n=== Metricas da Arvore B ===")
+    sis.arvore.imprimir_metricas()
+
+    print("\n=== Metricas da Trie ===")
+    sis.trie.imprimir_metricas()
+    
     print(f"Rede de exploração: {sis.rede}")
 
     # 3. Menu interativo
